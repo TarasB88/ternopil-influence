@@ -1169,14 +1169,12 @@ function CasesTrend({ rows, weeks, territory }: { rows: Row[]; weeks: string[]; 
 }
 
 function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
-  const wr = rows.filter((r) => weekKey(r) === week);
-  const brands = Array.from(new Set(wr.map((r) => r.vaccine_brand!)));
+  const wr = rows.filter((r) => weekKey(r) === week && r.vaccine_brand === "ВСЬОГО");
   const terrs = Array.from(new Set(wr.filter((r) => r.record_type !== "total").map((r) => r.administrative_territory!)));
-  const [brand, setBrand] = useState("ВСЬОГО");
   const [terr, setTerr] = useState("ВСЬОГО");
-  const row = wr.find((r) => r.vaccine_brand === brand && r.administrative_territory === terr);
+  const row = wr.find((r) => r.administrative_territory === terr);
   const allZero = wr.length > 0 && wr.every((r) => (num(r.vaccinated_this_week) ?? 0) === 0);
-  const byTerr = wr.filter((r) => r.vaccine_brand === brand && r.record_type !== "total");
+  const byTerr = wr.filter((r) => r.record_type !== "total");
   return (
     <section className="rounded-xl border-2 border-teal/40 bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1185,12 +1183,9 @@ function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
           <p className="text-xs text-muted-foreground">{tr("Окремий блок · аркуш weekly_vaccination · без відсотків охоплення (немає знаменника)")}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          <select value={brand} onChange={(e) => setBrand(e.target.value)} className="rounded-md border bg-background px-2 py-1.5">
-            {brands.map((b) => <option key={b} value={b}>{b === "ВСЬОГО" ? tr("Усі вакцини") : tr(b)}</option>)}
-          </select>
           <select value={terr} onChange={(e) => setTerr(e.target.value)} className="rounded-md border bg-background px-2 py-1.5">
             <option value="ВСЬОГО">{tr("Уся область")}</option>
-            {terrs.map((t) => <option key={t}>{tr(t)}</option>)}
+            {terrs.map((t) => <option key={t} value={t}>{tr(t)}</option>)}
           </select>
         </div>
       </div>
@@ -1220,7 +1215,7 @@ function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 mb-2 text-xs font-medium uppercase text-muted-foreground">{tr("За територіями")} ({brand === "ВСЬОГО" ? tr("усі вакцини") : brand})</div>
+              <div className="mt-4 mb-2 text-xs font-medium uppercase text-muted-foreground">{tr("За територіями")}</div>
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={byTerr.map((r) => ({ name: r.administrative_territory, [tr("Щеплено")]: num(r.vaccinated_this_week) }))}>
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} />
