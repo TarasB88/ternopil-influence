@@ -1125,10 +1125,10 @@ function IncidenceTrend({ rows, weeks, territory }: { rows: Row[]; weeks: string
     };
   });
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <LineChart data={d} margin={{ top: 8, right: 12, left: 4, bottom: 8 }}>
+    <ResponsiveContainer width="100%" height={350}>
+      <LineChart data={d} margin={{ top: 8, right: 12, left: 4, bottom: 68 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+        <XAxis dataKey="name" interval={0} height={82} tickMargin={8} angle={-90} textAnchor="end" tick={{ fontSize: 10 }} />
         <YAxis />
         <Tooltip formatter={(v: number) => fmt(v, 1)} />
         <Legend />
