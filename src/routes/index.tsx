@@ -1237,6 +1237,16 @@ function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
                   </div>
                 ))}
               </div>
+              <div className="mb-2 mt-4 text-xs font-medium uppercase text-muted-foreground">{tr("За територіями")} · {tr("За тиждень")}</div>
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={wr.filter((r) => r.record_type !== "total").map((r) => ({ name: tr(r.administrative_territory ?? ""), [tr("Щеплено")]: num(r.vaccinated_this_week) }))}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-35} textAnchor="end" height={55} />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey={tr("Щеплено")} fill="var(--teal)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </>
           )}
         </div>
