@@ -1169,12 +1169,32 @@ function CasesTrend({ rows, weeks, territory }: { rows: Row[]; weeks: string[]; 
 }
 
 function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
-  const wr = rows.filter((r) => weekKey(r) === week && r.vaccine_brand === "ВСЬОГО");
-  const terrs = Array.from(new Set(wr.filter((r) => r.record_type !== "total").map((r) => r.administrative_territory!)));
+  const allRows = rows.filter((r) => r.vaccine_brand === "ВСЬОГО");
+  const wr = allRows.filter((r) => weekKey(r) === week);
+  const terrs = Array.from(new Set(allRows.filter((r) => r.record_type !== "total").map((r) => r.administrative_territory!).filter(Boolean)));
   const [terr, setTerr] = useState("ВСЬОГО");
-  const row = wr.find((r) => r.administrative_territory === terr);
+  const selectedWeekRow = wr.find((r) => r.administrative_territory === terr);
+  const periodRows = allRows.filter((r) => r.administrative_territory === terr);
+  const sumField = (key: keyof Row) => {
+    const values = periodRows.map((r) => num(r[key])).filter((v): v is number => v !== null);
+    return values.length ? values.reduce((a, b) => a + b, 0) : null;
+  };
+  const period = {
+    vaccinated_this_week: sumField("vaccinated_this_week"),
+    risk_groups_total: sumField("risk_groups_total"),
+    medical_risk_total: sumField("medical_risk_total"),
+    epidemic_risk_total: sumField("epidemic_risk_total"),
+    ...Object.fromEntries(RISK_GROUPS.map(([k]) => [k, sumField(k as keyof Row)])),
+  } as Partial<Row>;
   const allZero = wr.length > 0 && wr.every((r) => (num(r.vaccinated_this_week) ?? 0) === 0);
-  const byTerr = wr.filter((r) => r.record_type !== "total");
+  const byTerr = allRows.filter((r) => r.record_type !== "total").reduce((acc, r) => {
+    const name = r.administrative_territory ?? "";
+    if (!name) return acc;
+    const current = acc.get(name) ?? 0;
+    acc.set(name, current + (num(r.vaccinated_this_week) ?? 0));
+    return acc;
+  }, new Map<string, number>());
+  const hasPeriodData = periodRows.length > 0;
   return (
     <section className="rounded-xl border-2 border-teal/40 bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1189,45 +1209,71 @@ function Vaccination({ rows, week }: { rows: Row[]; week: string }) {
           </select>
         </div>
       </div>
-      {wr.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{tr("Немає даних про щеплення за цей тиждень.")}</p>
-      ) : (
-        <>
-          {allZero && (
-            <div className="mt-4 flex gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              {tr("Усі значення за тиждень — нулі. Потрібно підтвердити, що це фактичні нулі, а не незаповнений шаблон.")}
-            </div>
-          )}
-          <div className="mt-4 grid gap-6 lg:grid-cols-3">
-            <div className="space-y-3">
-              <Stat label={tr("Щеплено за тиждень")} v={num(row?.vaccinated_this_week)} />
-              <Stat label={tr("Групи ризику — всього")} v={num(row?.risk_groups_total)} />
-              <Stat label={tr("Медичний ризик")} v={num(row?.medical_risk_total)} />
-              <Stat label={tr("Епідемічний ризик")} v={num(row?.epidemic_risk_total)} />
-            </div>
-            <div className="lg:col-span-2">
-              <div className="mb-2 text-xs font-medium uppercase text-muted-foreground">{tr("За групами ризику")}</div>
-              <div className="space-y-1.5">
+      <div className="mt-4 grid gap-5 xl:grid-cols-2">
+        <div className="rounded-lg border p-4">
+          <h3 className="mb-3 text-base font-semibold">{tr("За тиждень")}</h3>
+          <p className="mb-3 text-xs text-muted-foreground">{tr("За вибраний звітний тиждень")}: {week.replace("-", " · ")}</p>
+          {wr.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{tr("Немає даних про щеплення за цей тиждень.")}</p>
+          ) : (
+            <>
+              {allZero && (
+                <div className="mb-3 flex gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {tr("Усі значення за тиждень — нулі. Потрібно підтвердити, що це фактичні нулі, а не незаповнений шаблон.")}
+                </div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Stat label={tr("Щеплено за тиждень")} v={num(selectedWeekRow?.vaccinated_this_week)} />
+                <Stat label={tr("Групи ризику — всього")} v={num(selectedWeekRow?.risk_groups_total)} />
+                <Stat label={tr("Медичний ризик")} v={num(selectedWeekRow?.medical_risk_total)} />
+                <Stat label={tr("Епідемічний ризик")} v={num(selectedWeekRow?.epidemic_risk_total)} />
+              </div>
+              <div className="mt-4 text-xs font-medium uppercase text-muted-foreground">{tr("За групами ризику")}</div>
+              <div className="mt-2 space-y-1.5">
                 {RISK_GROUPS.map(([k, n]) => (
                   <div key={k} className="flex justify-between border-b py-1 text-sm last:border-0">
-                    <span>{tr(n)}</span><span className="font-medium">{fmt(num(row?.[k]))}</span>
+                    <span>{tr(n)}</span><span className="font-medium">{fmt(num(selectedWeekRow?.[k]))}</span>
                   </div>
                 ))}
               </div>
-              <div className="mt-4 mb-2 text-xs font-medium uppercase text-muted-foreground">{tr("За територіями")}</div>
-              <ResponsiveContainer width="100%" height={160}>
-                <BarChart data={byTerr.map((r) => ({ name: r.administrative_territory, [tr("Щеплено")]: num(r.vaccinated_this_week) }))}>
+            </>
+          )}
+        </div>
+        <div className="rounded-lg border p-4">
+          <h3 className="mb-3 text-base font-semibold">{tr("За весь період")}</h3>
+          <p className="mb-3 text-xs text-muted-foreground">{tr("Сума всіх тижневих записів, наявних у джерелі")}: {new Set(allRows.map(weekKey)).size} {tr("тижнів")}</p>
+          {!hasPeriodData ? (
+            <p className="text-sm text-muted-foreground">{tr("Немає даних за весь період.")}</p>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Stat label={tr("Щеплено за весь період")} v={num(period.vaccinated_this_week)} />
+                <Stat label={tr("Групи ризику — всього")} v={num(period.risk_groups_total)} />
+                <Stat label={tr("Медичний ризик")} v={num(period.medical_risk_total)} />
+                <Stat label={tr("Епідемічний ризик")} v={num(period.epidemic_risk_total)} />
+              </div>
+              <div className="mt-4 text-xs font-medium uppercase text-muted-foreground">{tr("За групами ризику")}</div>
+              <div className="mt-2 space-y-1.5">
+                {RISK_GROUPS.map(([k, n]) => (
+                  <div key={k} className="flex justify-between border-b py-1 text-sm last:border-0">
+                    <span>{tr(n)}</span><span className="font-medium">{fmt(num(period[k]))}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mb-2 mt-4 text-xs font-medium uppercase text-muted-foreground">{tr("За територіями")} · {tr("За весь період")}</div>
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={Array.from(byTerr, ([name, value]) => ({ name: tr(name), [tr("Щеплено")]: value }))}>
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
                   <Bar dataKey={tr("Щеплено")} fill="var(--teal)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-          </div>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
